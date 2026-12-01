@@ -52,7 +52,7 @@ an older build) doesn't update itself: install once with the Setup file.
 - `tests/FieldKit.Tests`: `dotnet test tests/FieldKit.Tests`.
 - `.github/workflows/build.yml`: every push and pull request runs the tests, builds on
   Windows and runs the built app's self-test (window, clipboard capture, Navigator link).
-- `.github/workflows/release.yml`: pushing a tag such as `v0.2.0` builds, tests and
-  publishes that version as a release with Velopack (installer, full and delta packages).
+- `.github/workflows/release.yml`: Actions > Release > Run workflow with a version (or
+  pushing a tag such as `v0.2.0`) builds, tests and publishes that version as a release with Velopack (installer, full and delta packages).
   Installed copies pick it up automatically. It cross-builds from Linux with
   `EnableWindowsTargeting`, but the tray app itself only runs on Windows.

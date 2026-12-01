@@ -1,7 +1,14 @@
 name: Release
-# Pushing a version tag (v0.2.0) builds, tests and publishes that version as a GitHub
-# release. Installed copies of FieldKit find it and update themselves.
+# Publishes a version as a GitHub release: Actions > Release > Run workflow, enter the
+# version (for example 0.2.0). Pushing a tag such as v0.2.0 does the same. It builds,
+# tests and self-tests that version first. Installed copies of FieldKit find the
+# release and update themselves.
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish, for example 0.2.0'
+        required: true
   push:
     tags: ['v*.*.*']
 permissions:
@@ -15,11 +22,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Version from the tag
+      - name: Version to publish
         shell: pwsh
         run: |
-          $v = '${{ github.ref_name }}'.TrimStart('v')
-          if ($v -notmatch '^\d+\.\d+\.\d+$') { Write-Error "Tag must look like v1.2.3, got ${{ github.ref_name }}"; exit 1 }
+          $v = '${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}'.Trim().TrimStart('v')
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { Write-Error "Version must look like 1.2.3, got '$v'"; exit 1 }
           "VERSION=$v" >> $env:GITHUB_ENV
       - name: Test
         run: dotnet test tests/FieldKit.Tests -c Release
@@ -40,4 +47,4 @@ jobs:
       - name: Package
         run: vpk pack -o Releases -u FieldKit -v ${{ env.VERSION }} -p publish -e FieldKit.exe -i src/FieldKit/fieldkit.ico --packTitle "FieldKit" --packAuthors "DrewDidIt"
       - name: Publish the GitHub release
-        run: vpk upload github -o Releases --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} --publish --releaseName "FieldKit ${{ env.VERSION }}" --tag ${{ github.ref_name }}
+        run: vpk upload github -o Releases --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} --publish --releaseName "FieldKit ${{ env.VERSION }}" --tag v${{ env.VERSION }} --targetCommitish ${{ github.sha }}
