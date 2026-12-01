@@ -1,0 +1,73 @@
+using System.Runtime.InteropServices;
+using FieldKit.Core;
+
+namespace FieldKit;
+
+/// <summary>
+/// "FieldKit.exe --self-test result.txt": starts the real app (tray, window, clipboard
+/// listener, Navigator link) with a throwaway data folder, checks each part, writes the
+/// results and quits. Exit code 0 = everything checked passed. Run by the Windows build.
+/// </summary>
+static class SelfTest
+{
+    const string Sample = "Westgate - Holdfast - Storage Depot - Public - X: 0.31 Y: 0.42, self-test\nBasic Materials,4800\nShirts (crate),30";
+
+    public static int Run(string folder, string? output)
+    {
+        var lines = new List<string> { $"FieldKit {Program.Version} self-test, {DateTimeOffset.Now:u}" };
+        var code = 2;
+        var app = new FieldKitApp(folder, showWindow: true);
+        var timer = new System.Windows.Forms.Timer { Interval = 1500 };
+        timer.Tick += async (_, _) =>
+        {
+            timer.Stop();
+            try { code = await Checks(app, lines) ? 0 : 1; }
+            catch (Exception e) { lines.Add("FAIL unexpected error: " + e); code = 1; }
+            finally
+            {
+                File.WriteAllLines(output ?? Path.Combine(folder, "selftest.txt"), lines);
+                app.Quit();
+            }
+        };
+        timer.Start();
+        Application.Run(app);
+        return code;
+    }
+
+    static async Task<bool> Checks(FieldKitApp app, List<string> lines)
+    {
+        var ok = true;
+        void Check(bool pass, string what) { lines.Add($"{(pass ? "PASS" : "FAIL")} {what}"); ok &= pass; }
+
+        Check(Application.OpenForms.OfType<MainWindow>().Any(f => f.Visible), "window opens and stays open");
+        Check(app.ServerError is null, "Navigator link started" + (app.ServerError is null ? "" : ": " + app.ServerError));
+
+        using var http = new HttpClient { BaseAddress = new Uri(app.Server.Url + "/"), Timeout = TimeSpan.FromSeconds(5) };
+        var status = await http.GetAsync("status");
+        Check(status.IsSuccessStatusCode && (await status.Content.ReadAsStringAsync()).Contains("FieldKit"), "status answers on " + app.Server.Url);
+
+        // The clipboard listener: put a stockpile on the clipboard and wait for the capture.
+        var clipboardReady = true;
+        try { Clipboard.SetText(Sample); }
+        catch (ExternalException e) { clipboardReady = false; lines.Add("SKIP clipboard unavailable on this machine: " + e.Message); }
+        if (clipboardReady)
+        {
+            for (var i = 0; i < 25 && app.Store.All().Count == 0; i++) await Task.Delay(200);
+            Check(app.Store.All().Count == 1, "a copied stockpile is captured from the clipboard");
+            Clipboard.SetText("not a stockpile");
+            await Task.Delay(500);
+            Check(app.Store.All().Count == 1 && app.Capture.Ignored >= 1, "other clipboard text is ignored");
+        }
+        else app.Capture.OnClipboardText(Sample, DateTimeOffset.Now);
+
+        var request = new HttpRequestMessage(HttpMethod.Get, "stockpiles");
+        request.Headers.Add("Origin", "https://drewdidit.com");
+        var piles = await http.SendAsync(request);
+        Check(piles.IsSuccessStatusCode && (await piles.Content.ReadAsStringAsync()).Contains("Storage Depot"), "the Navigator page can read captured stockpiles");
+
+        var other = new HttpRequestMessage(HttpMethod.Get, "stockpiles");
+        other.Headers.Add("Origin", "https://example.com");
+        Check((await http.SendAsync(other)).StatusCode == System.Net.HttpStatusCode.Forbidden, "other websites are refused");
+        return ok;
+    }
+}

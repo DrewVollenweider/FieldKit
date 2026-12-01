@@ -1,0 +1,43 @@
+name: Release
+# Pushing a version tag (v0.2.0) builds, tests and publishes that version as a GitHub
+# release. Installed copies of FieldKit find it and update themselves.
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Version from the tag
+        shell: pwsh
+        run: |
+          $v = '${{ github.ref_name }}'.TrimStart('v')
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { Write-Error "Tag must look like v1.2.3, got ${{ github.ref_name }}"; exit 1 }
+          "VERSION=$v" >> $env:GITHUB_ENV
+      - name: Test
+        run: dotnet test tests/FieldKit.Tests -c Release
+      - name: Build
+        run: dotnet publish src/FieldKit -c Release -r win-x64 --self-contained true -p:DebugType=none -p:Version=${{ env.VERSION }} -o publish
+      - name: Self-test the built FieldKit.exe
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath publish/FieldKit.exe -ArgumentList '--self-test', "$PWD\selftest.txt" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error 'FieldKit self-test timed out'; exit 1 }
+          if (Test-Path selftest.txt) { Get-Content selftest.txt }
+          if ($p.ExitCode -ne 0) { Write-Error "FieldKit self-test failed (exit code $($p.ExitCode))"; exit 1 }
+      - name: Install the Velopack packaging tool
+        run: dotnet tool install -g vpk --version 1.2.161
+      - name: Fetch the previous release (for small delta updates)
+        continue-on-error: true
+        run: vpk download github -o Releases --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }}
+      - name: Package
+        run: vpk pack -o Releases -u FieldKit -v ${{ env.VERSION }} -p publish -e FieldKit.exe -i src/FieldKit/fieldkit.ico --packTitle "FieldKit" --packAuthors "DrewDidIt"
+      - name: Publish the GitHub release
+        run: vpk upload github -o Releases --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} --publish --releaseName "FieldKit ${{ env.VERSION }}" --tag ${{ github.ref_name }}

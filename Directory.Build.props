@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Version>0.2.0</Version>
+    <Company>DrewDidIt</Company>
+    <Product>FieldKit</Product>
+    <Copyright>DrewDidIt. Not affiliated with or endorsed by Siege Camp.</Copyright>
+  </PropertyGroup>
+</Project>

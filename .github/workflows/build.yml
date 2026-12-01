@@ -1,0 +1,30 @@
+name: Build
+# Every push and pull request: tests, a Windows build and the built app's self-test.
+on:
+  push:
+    branches: ['**']
+    tags-ignore: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Test
+        run: dotnet test tests/FieldKit.Tests -c Release
+      - name: Build
+        run: dotnet publish src/FieldKit -c Release -r win-x64 --self-contained true -p:DebugType=none -o publish
+      - name: Self-test the built FieldKit.exe (window, clipboard, Navigator link)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath publish/FieldKit.exe -ArgumentList '--self-test', "$PWD\selftest.txt" -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error 'FieldKit self-test timed out'; exit 1 }
+          if (Test-Path selftest.txt) { Get-Content selftest.txt } else { Write-Host 'No self-test report was written' }
+          Get-ChildItem $env:TEMP -Filter 'FieldKit-selftest-*' -Directory | ForEach-Object { $log = Join-Path $_.FullName 'fieldkit.log'; if (Test-Path $log) { Get-Content $log } }
+          if ($p.ExitCode -ne 0) { Write-Error "FieldKit self-test failed (exit code $($p.ExitCode))"; exit 1 }

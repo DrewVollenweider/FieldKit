@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationIcon>fieldkit.ico</ApplicationIcon>
+    <AssemblyName>FieldKit</AssemblyName>
+    <RootNamespace>FieldKit</RootNamespace>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="fieldkit.ico" LogicalName="fieldkit.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Self-updating from the FieldKit repository's releases. -->
+    <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FieldKit.Core/FieldKit.Core.csproj" />
+  </ItemGroup>
+</Project>
