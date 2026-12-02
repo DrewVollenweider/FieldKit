@@ -15,7 +15,9 @@ sealed class MainWindow : Form
         Red = Color.FromArgb(230, 40, 40), Good = Color.FromArgb(124, 210, 90), Warn = Color.FromArgb(240, 180, 80);
 
     private readonly FieldKitApp app;
-    private readonly Label captureState = new(), navigatorState = new(), warState = new();
+    private readonly Label captureState = new(), navigatorState = new(), warState = new(), regimentState = new();
+    private readonly Label regimentDetail = new() { AutoSize = true, ForeColor = Color.FromArgb(160, 166, 160), MaximumSize = new Size(230, 0), Margin = new Padding(0, 2, 0, 0) };
+    private readonly Button linkButton = Btn("Link to Discord…");
     private readonly Label updateState = new() { AutoSize = true, ForeColor = Color.FromArgb(160, 166, 160), Margin = new Padding(18, 12, 0, 0) };
     private readonly Button updateButton = Btn("Restart to update");
     private readonly Button pauseButton = Btn("Pause capture"), navigatorButton = Btn("Open the Navigator");
@@ -56,12 +58,13 @@ sealed class MainWindow : Form
         root.Controls.Add(header);
 
         // Status cards and the main controls.
-        var status = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 3, Margin = new Padding(0, 0, 0, 12) };
-        for (var c = 0; c < 3; c++) status.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.3f));
+        var status = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 4, Margin = new Padding(0, 0, 0, 12) };
+        for (var c = 0; c < 4; c++) status.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
         status.Controls.Add(Card("Capture", captureState, pauseButton, soundBox), 0, 0);
         status.Controls.Add(Card("Navigator", navigatorState, navigatorButton), 1, 0);
         var export = Btn("Export CSV…"); var folder = Btn("Open data folder"); var clear = Btn("Clear this war…");
         status.Controls.Add(Card("This war", warState, Row(export, folder), clear), 2, 0);
+        status.Controls.Add(Card("Regiment", regimentState, regimentDetail, linkButton), 3, 0);
         root.Controls.Add(status);
 
         // Stockpiles and the selected one's contents.
@@ -76,10 +79,21 @@ sealed class MainWindow : Form
         {
             AutoSize = true, ForeColor = Quiet, Margin = new Padding(0, 8, 0, 0), MaximumSize = new Size(900, 0),
             Text = "FieldKit keeps only Foxhole stockpile copies; anything else you copy is ignored and never stored. " +
+                   "Stockpiles go to your regiment's Discord list only when you link FieldKit to it. " +
                    "It never reads game memory, sends input to the game or draws over it. Not affiliated with or endorsed by Siege Camp."
         });
 
         updateButton.Click += (_, _) => app.RestartToUpdate();
+        linkButton.Click += async (_, _) =>
+        {
+            if (app.Regiment.Current.Linked)
+            {
+                if (MessageBox.Show(this, "Stop sending stockpiles to your regiment's Discord list from this PC?", "FieldKit", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                    await app.UnlinkRegiment();
+            }
+            else using (var dialog = new LinkDialog(app)) dialog.ShowDialog(this);
+            RefreshStatus();
+        };
         pauseButton.Click += (_, _) => app.SetPaused(!app.Settings.Paused);
         soundBox.Checked = app.Settings.Sound;
         soundBox.CheckedChanged += (_, _) => app.SetSound(soundBox.Checked);
@@ -108,6 +122,13 @@ sealed class MainWindow : Form
         navigatorState.Text = app.ServerError is not null ? "Link unavailable (see Activity)" : n > 0 ? $"Connected ({n} page{(n == 1 ? "" : "s")})" : "Not open";
         navigatorState.ForeColor = app.ServerError is not null ? Red : n > 0 ? Good : Quiet;
         var count = app.Store.All().Count;
+        var r = app.Regiment;
+        regimentState.Text = r.Current.Linked ? $"Linked{(r.Current.DisplayName is { Length: > 0 } who ? " as " + who : "")}" : "Not linked";
+        regimentState.ForeColor = r.Current.Linked ? Good : Quiet;
+        regimentDetail.Text = r.Current.Linked
+            ? (r.Current.Faction is { } f ? (f == "colonial" ? "Colonial" : "Warden") + " regiment · " : "") + (r.Waiting > 0 ? $"{r.Waiting} waiting to send" : r.LastResult is { Length: > 0 } last ? last : "Copies go to its Discord list")
+            : "Send stockpiles to your regiment's Discord list";
+        linkButton.Text = r.Current.Linked ? "Unlink" : "Link to Discord…";
         updateState.Text = app.Updater.State;
         updateState.ForeColor = app.Updater.ReadyVersion is not null ? Good : Quiet;
         updateButton.Visible = app.Updater.ReadyVersion is not null;

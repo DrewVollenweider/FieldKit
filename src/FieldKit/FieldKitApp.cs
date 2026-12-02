@@ -24,6 +24,7 @@ sealed class FieldKitApp : ApplicationContext
     public event Action? Changed;
     public WarState? War { get; private set; }
     public Updater Updater { get; }
+    public RegimentLink Regiment { get; }
 
     private readonly string settingsFile;
     private readonly NotifyIcon tray;
@@ -31,6 +32,7 @@ sealed class FieldKitApp : ApplicationContext
     private readonly MainWindow window;
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(10) };
     private readonly System.Windows.Forms.Timer warTimer = new() { Interval = 30 * 60 * 1000 };
+    private readonly System.Windows.Forms.Timer regimentTimer = new() { Interval = 2 * 60 * 1000 };
     private readonly ToolStripMenuItem pauseItem = new("Pause capture") { CheckOnClick = true };
     private readonly ToolStripMenuItem updateItem = new("Restart to update") { Visible = false };
     private bool quitting, toldAboutTray;
@@ -51,6 +53,24 @@ sealed class FieldKitApp : ApplicationContext
         Capture = new Capture(Store, Server);
         Capture.Captured += OnCaptured;
         Capture.Rejected += reason => { AddActivity($"A stockpile copy couldn't be read: {reason}"); Balloon("Stockpile not read", reason, ToolTipIcon.Warning); };
+
+        // Regiment link (FieldKit Discord bot): captures go to the player's regiment list.
+        var keyFile = Path.Combine(dataFolder, "regiment.key");
+        Regiment = new RegimentLink(new HttpClient { Timeout = TimeSpan.FromSeconds(15) },
+            () => KeyStore.Load(keyFile), key => KeyStore.Save(keyFile, key),
+            Settings.RegimentName is null ? null : new RegimentLink.State(true, Settings.RegimentName, Settings.RegimentFaction),
+            Environment.GetEnvironmentVariable("FIELDKIT_SERVER"));
+        Regiment.Changed += () =>
+        {
+            Settings.RegimentName = Regiment.Current.Linked ? Regiment.Current.DisplayName ?? Settings.RegimentName ?? "" : null;
+            Settings.RegimentFaction = Regiment.Current.Linked ? Regiment.Current.Faction ?? Settings.RegimentFaction : null;
+            Settings.Save(settingsFile);
+            Changed?.Invoke();
+        };
+        Regiment.Refused += reason => { AddActivity($"Your regiment refused a stockpile: {reason}"); Balloon("Stockpile not sent", reason, ToolTipIcon.Warning); };
+        Capture.CapturedCsv += (csv, at) => { if (Regiment.Current.Linked) _ = Regiment.SendAsync(csv, at); };
+        regimentTimer.Tick += async (_, _) => await Regiment.FlushAsync();
+        regimentTimer.Start();
 
         Updater = new Updater();
         Updater.Notice += text => { AddActivity(text); Balloon("FieldKit update", text, ToolTipIcon.Info); };
@@ -180,6 +200,19 @@ sealed class FieldKitApp : ApplicationContext
 
     public static void OpenNavigator() => Process.Start(new ProcessStartInfo(NavigatorUrl) { UseShellExecute = true });
 
+    public async Task<string?> LinkRegiment(string code)
+    {
+        var error = await Regiment.LinkAsync(code, Environment.MachineName);
+        AddActivity(error is null ? $"Linked to your regiment as {Regiment.Current.DisplayName}. Stockpiles you copy now go to its Discord list." : $"Linking failed: {error}");
+        return error;
+    }
+
+    public async Task UnlinkRegiment()
+    {
+        await Regiment.UnlinkAsync();
+        AddActivity("Unlinked from your regiment. Stockpiles stay on this PC only.");
+    }
+
     public void RestartToUpdate()
     {
         // Stop listening and watching first so the new version can start cleanly.
@@ -203,6 +236,7 @@ sealed class FieldKitApp : ApplicationContext
         watcher.Dispose();
         Server.Dispose();
         warTimer.Dispose();
+        regimentTimer.Dispose();
         Updater.Dispose();
         window.Dispose();
         tray.Dispose();

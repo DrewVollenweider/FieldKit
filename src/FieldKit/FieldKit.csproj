@@ -15,6 +15,8 @@
   <ItemGroup>
     <!-- Self-updating from the FieldKit repository's releases. -->
     <PackageReference Include="Velopack" Version="1.2.161" />
+    <!-- The regiment link key is encrypted for this Windows account (DPAPI). -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../FieldKit.Core/FieldKit.Core.csproj" />

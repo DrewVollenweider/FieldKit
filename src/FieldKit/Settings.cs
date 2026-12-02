@@ -7,6 +7,9 @@ sealed class Settings
 {
     public bool Sound { get; set; } = true;
     public bool Paused { get; set; }
+    // Which regiment this PC sends stockpiles to (the key itself is kept separately, encrypted).
+    public string? RegimentName { get; set; }
+    public string? RegimentFaction { get; set; }
 
     public static Settings Load(string path)
     {

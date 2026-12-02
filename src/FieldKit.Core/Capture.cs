@@ -9,6 +9,8 @@ public sealed class Capture(StockpileStore store, LocalServer? server)
 {
     public event Action<StockpileEntry>? Captured;
     public event Action<string>? Rejected;
+    /// <summary>The stockpile CSV as copied, for sending to the player's regiment.</summary>
+    public event Action<string, DateTimeOffset>? CapturedCsv;
     private string? lastText;
     /// <summary>Clipboard changes that weren't stockpiles. Only counted; their text is never kept.</summary>
     public int Ignored { get; private set; }
@@ -27,6 +29,7 @@ public sealed class Capture(StockpileStore store, LocalServer? server)
         var entry = store.Add(stockpile!, now);
         server?.Publish("stockpile", entry);
         Captured?.Invoke(entry);
+        CapturedCsv?.Invoke(text!, now);
         return entry;
     }
 }
