@@ -164,3 +164,45 @@ public class WarTests
                 : new HttpResponseMessage(HttpStatusCode.GatewayTimeout));
     }
 }
+
+public class LocatorTests
+{
+    static StockpileEntry Entry(string csv, DateTimeOffset at) => new(StockpileCsv.Parse(csv), at, 1, []);
+    static readonly DateTimeOffset Now = new(2026, 12, 4, 12, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    [InlineData(0, Freshness.Fresh)]
+    [InlineData(59, Freshness.Fresh)]
+    [InlineData(60, Freshness.Aging)]
+    [InlineData(359, Freshness.Aging)]
+    [InlineData(360, Freshness.Stale)]
+    public void Freshness_by_age(int minutes, Freshness expected) => Assert.Equal(expected, Age.Of(TimeSpan.FromMinutes(minutes)));
+
+    [Theory]
+    [InlineData(0.5, "just now")]
+    [InlineData(47, "47m ago")]
+    [InlineData(190, "3h 10m ago")]
+    [InlineData(3000, "2d ago")]
+    public void Ago_text(double minutes, string expected) => Assert.Equal(expected, Age.Ago(TimeSpan.FromMinutes(minutes)));
+
+    [Fact]
+    public void Finds_items_by_name_freshest_first_then_largest()
+    {
+        var old = Entry("Westgate - Kingstone - Seaport - Public - X: 0.5 Y: 0.5, t\nBasic Materials,3000\n7.62mm (crate),40", Now.AddHours(-8));
+        var fresh = Entry("Deadlands - Lockheed - Storage Depot - Front - X: 0.2 Y: 0.2, t\nBasic Materials,800\nRefined Materials,600", Now.AddMinutes(-5));
+        var hits = Locator.Find([old, fresh], "basic");
+        Assert.Equal(new long[] { 800, 3000 }, hits.Select(h => h.Item.Quantity));
+        Assert.Equal(4, Locator.Find([old, fresh], "  ").Count);
+        Assert.Single(Locator.Find([old, fresh], "7.62"));
+        Assert.Empty(Locator.Find([old, fresh], "shirts"));
+    }
+
+    [Fact]
+    public void Can_limit_to_one_stockpile()
+    {
+        var a = Entry("Westgate - Kingstone - Seaport - Public - X: 0.5 Y: 0.5, t\nBasic Materials,3000", Now);
+        var b = Entry("Deadlands - Lockheed - Storage Depot - Front - X: 0.2 Y: 0.2, t\nBasic Materials,800", Now);
+        var hits = Locator.Find([a, b], "", b.Key);
+        Assert.Equal(800, Assert.Single(hits).Item.Quantity);
+    }
+}

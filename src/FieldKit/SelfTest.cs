@@ -21,7 +21,7 @@ static class SelfTest
         timer.Tick += async (_, _) =>
         {
             timer.Stop();
-            try { code = await Checks(app, lines) ? 0 : 1; }
+            try { code = await Checks(app, lines, output) ? 0 : 1; }
             catch (Exception e) { lines.Add("FAIL unexpected error: " + e); code = 1; }
             finally
             {
@@ -34,7 +34,7 @@ static class SelfTest
         return code;
     }
 
-    static async Task<bool> Checks(FieldKitApp app, List<string> lines)
+    static async Task<bool> Checks(FieldKitApp app, List<string> lines, string? output)
     {
         var ok = true;
         void Check(bool pass, string what) { lines.Add($"{(pass ? "PASS" : "FAIL")} {what}"); ok &= pass; }
@@ -59,6 +59,26 @@ static class SelfTest
             Check(app.Store.All().Count == 1 && app.Capture.Ignored >= 1, "other clipboard text is ignored");
         }
         else app.Capture.OnClipboardText(Sample, DateTimeOffset.Now);
+
+        // The four-quadrant window: the copy shows up in 01, the item locator finds it in 02,
+        // the bundled fonts and the blurred teasers for 03 and 04 load.
+        var window = Application.OpenForms.OfType<MainWindow>().First();
+        for (var i = 0; i < 20 && window.CopiesShown == 0; i++) await Task.Delay(100);
+        Check(window.CopiesShown == 1, "the copy appears in Stockpile copies");
+        Check(window.LocatorFinds("basic") == 1 && window.LocatorFinds("no such item") == 0, "the item locator finds Basic Materials");
+        window.LocatorFinds("");
+        Check(Theme.Dot.Name == "Doto FieldKit" && Theme.Block.Name == "Anton", $"bundled fonts load ({Theme.Dot.Name}, {Theme.Block.Name})");
+        Check(ConstructionRow.TeasersLoaded, "the blurred teasers load");
+        try
+        {
+            await Task.Delay(300);
+            using var shot = new Bitmap(window.Width, window.Height);
+            window.DrawToBitmap(shot, new Rectangle(Point.Empty, window.Size));
+            var png = Path.ChangeExtension(output ?? Path.Combine(app.DataFolder, "selftest.txt"), ".png");
+            shot.Save(png, System.Drawing.Imaging.ImageFormat.Png);
+            lines.Add("INFO window picture saved to " + png);
+        }
+        catch (Exception e) { lines.Add("INFO window picture not saved: " + e.Message); }
 
         var request = new HttpRequestMessage(HttpMethod.Get, "stockpiles");
         request.Headers.Add("Origin", "https://drewdidit.com");

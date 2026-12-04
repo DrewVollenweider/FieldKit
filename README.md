@@ -20,6 +20,21 @@ Not affiliated with or endorsed by Siege Camp.
 4. In game, open a stockpile on the map and click Copy. FieldKit plays a sound, shows a
    notice, and the stockpile flashes on the Navigator map.
 
+## The window
+
+Four quadrants on a black ground:
+
+- **01 Stockpile copies**: pause or resume capture, export a CSV, clear the war, and every
+  stockpile copied this war, newest first, with what changed since the previous copy and
+  how long ago it was copied.
+- **02 Item locator**: type an item name to see which stockpiles hold it, how many, and
+  whether that copy is Fresh (under 1 hour), Aging (1 to 6 hours) or Stale. Click a
+  stockpile in 01 to see just its contents.
+- **03 and 04**: features that are coming, blurred behind Under Construction tape.
+
+The latest activity is in the top bar; hover it for the recent history. The window uses
+the bundled Doto and Anton fonts (SIL Open Font License, `src/FieldKit/Assets/FONTS-LICENSE.txt`).
+
 ## Updates
 
 FieldKit updates itself from this repository's releases. It checks shortly after it starts

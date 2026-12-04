@@ -11,6 +11,13 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="fieldkit.ico" LogicalName="fieldkit.ico" />
+    <!-- Bundled fonts (SIL Open Font License, see Assets/FONTS-LICENSE.txt) and the
+         pre-blurred teasers for the Under Construction row. Never add clear versions. -->
+    <EmbeddedResource Include="Assets/DotoFieldKit-ExtraBold.ttf" LogicalName="DotoFieldKit-ExtraBold.ttf" />
+    <EmbeddedResource Include="Assets/Anton-Regular.ttf" LogicalName="Anton-Regular.ttf" />
+    <EmbeddedResource Include="Assets/navigator-blurred.png" LogicalName="navigator-blurred.png" />
+    <EmbeddedResource Include="Assets/regimenthq-blurred.png" LogicalName="regimenthq-blurred.png" />
+    <None Include="Assets/FONTS-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <!-- Self-updating from the FieldKit repository's releases. -->

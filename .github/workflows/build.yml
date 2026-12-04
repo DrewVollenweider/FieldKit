@@ -28,3 +28,10 @@ jobs:
           if (Test-Path selftest.txt) { Get-Content selftest.txt } else { Write-Host 'No self-test report was written' }
           Get-ChildItem $env:TEMP -Filter 'FieldKit-selftest-*' -Directory | ForEach-Object { $log = Join-Path $_.FullName 'fieldkit.log'; if (Test-Path $log) { Get-Content $log } }
           if ($p.ExitCode -ne 0) { Write-Error "FieldKit self-test failed (exit code $($p.ExitCode))"; exit 1 }
+      - name: Keep the self-test's picture of the window
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: window
+          path: selftest.png
+          if-no-files-found: ignore
