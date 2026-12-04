@@ -24,6 +24,8 @@ sealed class FieldKitApp : ApplicationContext
     public event Action? Changed;
     public WarState? War { get; private set; }
     public Updater Updater { get; }
+    public MobileServer? Mobile { get; private set; }
+    public string? MobileError { get; private set; }
 
     private readonly string settingsFile;
     private readonly NotifyIcon tray;
@@ -72,6 +74,8 @@ sealed class FieldKitApp : ApplicationContext
         warTimer.Start();
         _ = RefreshWar();
 
+        if (Settings.Mobile) StartMobile();
+
         AddActivity(ServerError ?? "FieldKit started. Click Copy on any stockpile in Foxhole.");
         if (showWindow) ShowWindow();
         else Balloon("FieldKit is running", "Double-click the FK icon to open it.", ToolTipIcon.Info);
@@ -98,6 +102,63 @@ sealed class FieldKitApp : ApplicationContext
 
     public void SetSound(bool on) { Settings.Sound = on; Settings.Save(settingsFile); }
 
+    /// <summary>The pairing key, made the first time it's needed.</summary>
+    public byte[] MobileKey()
+    {
+        if (Settings.MobileKey is { } k) try { var bytes = MobileCrypto.FromB64Url(k); if (bytes.Length == MobileCrypto.KeySize) return bytes; } catch (FormatException) { }
+        var key = MobileCrypto.NewKey();
+        Settings.MobileKey = MobileCrypto.B64Url(key); Settings.Save(settingsFile);
+        return key;
+    }
+
+    /// <summary>What FieldKit Mobile receives: this war's captured stockpiles.</summary>
+    private object MobilePayload() => new { v = 1, pc = Environment.MachineName, war = Store.War, sentAt = DateTimeOffset.Now, stockpiles = Store.All() };
+
+    public void SetMobile(bool on)
+    {
+        if (Settings.Mobile != on) { Settings.Mobile = on; Settings.Save(settingsFile); }
+        if (on) StartMobile(); else StopMobile();
+        AddActivity(on ? (MobileError ?? "FieldKit Mobile can now sync on this network.") : "FieldKit Mobile turned off.");
+    }
+
+    /// <summary>A new pairing key: phones paired with the old one stop syncing until they scan the new code.</summary>
+    public void NewMobileKey()
+    {
+        Settings.MobileKey = null;
+        MobileKey();
+        if (Settings.Mobile) { StopMobile(); StartMobile(); }
+        AddActivity("New pairing code made. Phones need to scan it again.");
+    }
+
+    private bool phoneSeen;
+
+    private void StartMobile()
+    {
+        if (Mobile is not null) return;
+        var server = new MobileServer(MobileKey(), MobilePayload, Environment.MachineName);
+        try
+        {
+            server.Start();
+            Mobile = server; MobileError = null;
+            var ui = SynchronizationContext.Current;
+            server.Synced += () => ui?.Post(_ => { if (Mobile != server) return; if (!phoneSeen) { phoneSeen = true; AddActivity("FieldKit Mobile synced."); } else Changed?.Invoke(); }, null);
+            Log.Write($"FieldKit Mobile link listening on port {server.Port}");
+        }
+        catch (Exception e)
+        {
+            server.Dispose();
+            MobileError = $"FieldKit Mobile couldn't start on port {MobileServer.DefaultPort}: {e.Message}";
+            Log.Write("ERROR " + MobileError);
+        }
+        Changed?.Invoke();
+    }
+
+    private void StopMobile()
+    {
+        Mobile?.Dispose(); Mobile = null; MobileError = null; phoneSeen = false;
+        Changed?.Invoke();
+    }
+
     public void AddActivity(string text)
     {
         Activity.Insert(0, $"{DateTime.Now:HH:mm}  {text}");
@@ -114,6 +175,7 @@ sealed class FieldKitApp : ApplicationContext
         var open = new ToolStripMenuItem("Show FieldKit", null, (_, _) => ShowWindow()) { Font = new Font(SystemFonts.MenuFont ?? Control.DefaultFont, FontStyle.Bold) };
         menu.Items.Add(open);
         menu.Items.Add("Open the Navigator", null, (_, _) => OpenNavigator());
+        menu.Items.Add("FieldKit Mobile…", null, (_, _) => window.ShowPhone());
         menu.Items.Add(pauseItem);
         menu.Items.Add(new ToolStripSeparator());
         updateItem.Click += (_, _) => RestartToUpdate();
@@ -187,6 +249,7 @@ sealed class FieldKitApp : ApplicationContext
         tray.Visible = false;
         watcher.Dispose();
         Server.Dispose();
+        Mobile?.Dispose();
         Updater.RestartToUpdate();
     }
 
@@ -202,6 +265,7 @@ sealed class FieldKitApp : ApplicationContext
         tray.Visible = false;
         watcher.Dispose();
         Server.Dispose();
+        Mobile?.Dispose();
         warTimer.Dispose();
         Updater.Dispose();
         window.Dispose();

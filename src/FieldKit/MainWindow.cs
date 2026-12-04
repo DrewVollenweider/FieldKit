@@ -57,6 +57,7 @@ sealed class MainWindow : Form
         copies.Export.Click += (_, _) => Export();
         copies.Folder.LinkClicked += (_, _) => Process.Start(new ProcessStartInfo(app.DataFolder) { UseShellExecute = true });
         copies.Clear.Click += (_, _) => ClearWar();
+        copies.Phone.LinkClicked += (_, _) => ShowPhone();
         copies.Selected += key => { if (key == selectedKey) return; selectedKey = key; locator.Show(app.Store.All(), selectedKey); };
         locator.ShowAllClicked += () => { selectedKey = null; RefreshAll(); };
 
@@ -123,6 +124,13 @@ sealed class MainWindow : Form
         if (selectedKey is not null && all.All(e => e.Key != selectedKey)) selectedKey = null;
         copies.Show(all, app.Settings.Paused, selectedKey);
         locator.Show(all, selectedKey);
+    }
+
+    public void ShowPhone()
+    {
+        if (!Visible) app.ShowWindow();
+        using var phone = new PhoneWindow(app);
+        phone.ShowDialog(this);
     }
 
     private void Export()
