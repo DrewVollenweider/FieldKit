@@ -35,6 +35,19 @@ Four quadrants on a black ground:
 The latest activity is in the top bar; hover it for the recent history. The window uses
 the bundled Doto and Anton fonts (SIL Open Font License, `src/FieldKit/Assets/FONTS-LICENSE.txt`).
 
+## FieldKit Mobile (Android, early test)
+
+See your stockpiles on your phone: the Item locator and Stockpile copies, synced from
+FieldKit on your PC over your home Wi-Fi.
+
+1. In FieldKit, click **FieldKit Mobile…** (in Stockpile copies, or the tray menu) and turn on
+   **Let FieldKit Mobile sync on this Wi-Fi**. If Windows asks, allow FieldKit on private networks.
+2. In FieldKit Mobile, tap **Scan pairing code** and scan the QR code.
+
+It's off until you turn it on. The phone and the PC talk directly on your network, nothing
+goes through the internet, and what's sent is encrypted with the key in the QR code. Making
+a new code in FieldKit unpairs every phone. Code: `mobile/android`.
+
 ## Updates
 
 FieldKit updates itself from this repository's releases. It checks shortly after it starts
@@ -55,6 +68,8 @@ an older build) doesn't update itself: install once with the Setup file.
 - Offers them to the Navigator through a read-only server on `localhost:47810`. It listens
   only on this PC, and only drewdidit.com pages (plus its preview deployments and a page
   served from this PC for development) may read it.
+- Only if you turn on FieldKit Mobile: a second read-only server on port 47811 on your home
+  network, which answers only a phone paired with its QR code, encrypted.
 
 ## Code
 

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FieldKit</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="bar">
+  <span class="wordmark">FieldKit<i aria-hidden="true"></i></span>
+  <button id="sync" class="sync" type="button" hidden><span id="syncDot" class="dot"></span><span id="syncText">Sync</span></button>
+</header>
+
+<main>
+  <!-- Not paired yet -->
+  <section id="pair" class="screen" hidden>
+    <h1 class="dot-title">PAIR WITH<br>YOUR PC</h1>
+    <ol class="steps">
+      <li>Open <b>FieldKit</b> on your PC.</li>
+      <li>In <b>Stockpile copies</b>, tap <b>FieldKit Mobile…</b> and turn on <b>Let FieldKit Mobile sync on this Wi-Fi</b>.</li>
+      <li>Make sure this phone is on the same Wi-Fi, then scan the code.</li>
+    </ol>
+    <button id="scan" class="btn primary" type="button">Scan pairing code</button>
+    <details class="manual">
+      <summary>Can't scan? Paste the pairing link</summary>
+      <label for="link" class="label">Pairing link</label>
+      <textarea id="link" rows="3" placeholder="fieldkit://pair?…" autocomplete="off" spellcheck="false"></textarea>
+      <button id="pasteLink" class="btn" type="button">Pair</button>
+    </details>
+    <p id="pairError" class="error" role="alert" hidden></p>
+    <p class="fine">Stockpiles go straight from your PC to this phone over your Wi-Fi, encrypted. Nothing goes through the internet.</p>
+  </section>
+
+  <!-- 02 Item locator -->
+  <section id="find" class="screen" hidden>
+    <div class="head"><span class="index">02</span><h2 class="dot-title">ITEM LOCATOR</h2></div>
+    <label for="q" class="label">Find an item</label>
+    <input id="q" type="search" placeholder="Basic Materials, 7.62mm, Soldier Supplies…" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div id="scope" class="scope" hidden><span id="scopeText"></span><button id="showAll" class="link" type="button">Show all</button></div>
+    <div class="stats">
+      <div><div class="label">On hand</div><div id="onHand" class="num">0</div></div>
+      <div><div class="label">Locations</div><div id="locations" class="num">0</div></div>
+    </div>
+    <p id="findEmpty" class="empty" hidden></p>
+    <ul id="hits" class="list"></ul>
+  </section>
+
+  <!-- 01 Stockpile copies -->
+  <section id="copies" class="screen" hidden>
+    <div class="head"><span class="index">01</span><h2 class="dot-title">STOCKPILE COPIES</h2></div>
+    <div class="stats">
+      <div><div class="label">Stockpiles</div><div id="pileCount" class="num">0</div></div>
+      <div><div class="label">Copies this war</div><div id="copyCount" class="num">0</div></div>
+    </div>
+    <p id="copiesEmpty" class="empty" hidden>No stockpiles yet. Click Copy on a stockpile in Foxhole and it shows up here after the next sync.</p>
+    <ul id="piles" class="list"></ul>
+  </section>
+
+  <!-- Settings -->
+  <section id="more" class="screen" hidden>
+    <div class="head"><h2 class="dot-title">PAIRING</h2></div>
+    <p>Paired with <b id="pcName"></b>.</p>
+    <p class="fine" id="lastSync"></p>
+    <button id="unpair" class="btn" type="button">Unpair this phone</button>
+    <p class="fine">To pair again, scan the code in FieldKit Mobile on your PC. Making a new code there unpairs every phone.</p>
+    <div class="soon" aria-label="Under construction: more features are coming to FieldKit Mobile">
+      <div class="tape"><span>UNDER CONSTRUCTION</span><i></i><span>UNDER CONSTRUCTION</span><i></i><span>UNDER CONSTRUCTION</span></div>
+    </div>
+  </section>
+</main>
+
+<nav id="tabs" class="tabs" hidden>
+  <button type="button" data-tab="find" class="on">Find</button>
+  <button type="button" data-tab="copies">Copies</button>
+  <button type="button" data-tab="more">Pairing</button>
+</nav>
+
+<p id="toast" class="toast" role="status" hidden></p>
+<script src="app.js"></script>
+</body>
+</html>

@@ -283,3 +283,19 @@ public class MobileLinkTests
         Assert.Equal(404, (await Get(server.Port, "GET /stockpiles HTTP/1.1\r\n\r\n")).Code);
     }
 }
+
+public class MobileLinkVectorTests
+{
+    // Made independently (Python "cryptography"); FieldKit Mobile's LinkTest checks the same values.
+    const string Key = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA";
+    const string Sig = "G7bFxGCGZ_rIRquvXlAl_tIDhnl3ZM1B7b3_lAOITPk";
+    const string Box = "ZGVmZ2hpamtsbW5vWD2K9leW88nAc57Tzt2S3tAqSXka5uEx36aZe9pl9K57VDAPiEo";
+
+    [Fact]
+    public void Matches_the_shared_test_vector()
+    {
+        var (mac, enc) = MobileCrypto.Derive(MobileCrypto.FromB64Url(Key));
+        Assert.Equal(Sig, MobileCrypto.Sign(mac, "GET", "/fkm/v1/stockpiles", 1_800_000_000));
+        Assert.Equal("{\"v\":1,\"pc\":\"Test PC\"}", System.Text.Encoding.UTF8.GetString(MobileCrypto.Open(enc, MobileCrypto.FromB64Url(Box), "/fkm/v1/hello\n1800000000")));
+    }
+}

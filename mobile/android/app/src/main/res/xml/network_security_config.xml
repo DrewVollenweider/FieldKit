@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FieldKit on the PC answers on the home network over plain HTTP; what it sends is
+     encrypted with the pairing key, so the connection itself needs no certificate. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
