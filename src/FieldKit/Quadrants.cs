@@ -107,11 +107,18 @@ class Quadrant : Panel
         return row;
     }
 
-    protected static ListBox List(DrawMode mode) => new()
+    protected static ListBox List(DrawMode mode)
     {
-        DrawMode = mode, BorderStyle = BorderStyle.None, BackColor = Theme.Surface, ForeColor = Theme.Ink,
-        IntegralHeight = false, Dock = DockStyle.Fill, Margin = new Padding(0)
-    };
+        var list = new ListBox
+        {
+            DrawMode = mode, BorderStyle = BorderStyle.None, BackColor = Theme.Surface, ForeColor = Theme.Ink,
+            IntegralHeight = false, Dock = DockStyle.Fill, Margin = new Padding(0)
+        };
+        // Rows are drawn right-aligned, so a resize must repaint every row, not only the newly
+        // exposed strip (otherwise stretching the window leaves smeared copies behind).
+        list.Resize += (_, _) => list.Invalidate();
+        return list;
+    }
 
     /// <summary>The age of a copy: dot, FRESH/AGING/STALE, "14m ago". Drawn right-aligned ending at <paramref name="right"/>; returns its left edge.</summary>
     protected static int DrawAge(Graphics g, Control c, TimeSpan age, int right, int midY)
@@ -283,6 +290,7 @@ sealed class LocatorQuadrant : Quadrant
         AddRow(new Label { Text = "FIND AN ITEM", AutoSize = true, Font = Theme.Label, ForeColor = Theme.Muted, Margin = new Padding(0, 0, 0, 4) });
         var box = new Panel { Height = this.S(34), Dock = DockStyle.Top, BackColor = Theme.Row, Padding = new Padding(this.S(10), this.S(8), this.S(10), this.S(6)), Margin = new Padding(0, 0, 0, 10) };
         box.Paint += (_, e) => { using var pen = new Pen(Theme.LineStrong); e.Graphics.DrawRectangle(pen, 0, 0, box.Width - 1, box.Height - 1); };
+        box.Resize += (_, _) => box.Invalidate();
         box.Controls.Add(Search);
         AddRow(box);
         scopeRow = Flow(scope, showAll); scopeRow.Margin = new Padding(0, 0, 0, 6);
