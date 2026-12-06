@@ -1,12 +1,12 @@
 using System.Runtime.InteropServices;
 
-namespace FieldKit;
+namespace FieldKit.Readers.Windows;
 
 /// <summary>
 /// Asks Windows to say whenever the clipboard changes (AddClipboardFormatListener), using a
 /// hidden message-only window. Nothing is read until a change arrives, and then only text.
 /// </summary>
-sealed class ClipboardWatcher : NativeWindow, IDisposable
+public sealed class ClipboardWatcher : NativeWindow, IDisposable
 {
     private const int WM_CLIPBOARDUPDATE = 0x031D;
     private static readonly IntPtr HWND_MESSAGE = new(-3);

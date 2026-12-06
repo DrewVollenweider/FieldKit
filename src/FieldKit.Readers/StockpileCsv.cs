@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace FieldKit.Core;
+namespace FieldKit.Readers;
 
 /// <summary>One item line of a stockpile: name, count, and whether it is counted in crates.</summary>
 public sealed record StockpileItem(string Item, long Quantity, bool Crated);
