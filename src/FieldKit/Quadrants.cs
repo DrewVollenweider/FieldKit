@@ -107,11 +107,18 @@ class Quadrant : Panel
         return row;
     }
 
-    protected static ListBox List(DrawMode mode) => new()
+    protected static ListBox List(DrawMode mode)
     {
-        DrawMode = mode, BorderStyle = BorderStyle.None, BackColor = Theme.Surface, ForeColor = Theme.Ink,
-        IntegralHeight = false, Dock = DockStyle.Fill, Margin = new Padding(0)
-    };
+        var list = new ListBox
+        {
+            DrawMode = mode, BorderStyle = BorderStyle.None, BackColor = Theme.Surface, ForeColor = Theme.Ink,
+            IntegralHeight = false, Dock = DockStyle.Fill, Margin = new Padding(0)
+        };
+        // Rows are drawn right-aligned, so a resize must repaint every row, not only the newly
+        // exposed strip (otherwise stretching the window leaves smeared copies behind).
+        list.Resize += (_, _) => list.Invalidate();
+        return list;
+    }
 
     /// <summary>The age of a copy: dot, FRESH/AGING/STALE, "14m ago". Drawn right-aligned ending at <paramref name="right"/>; returns its left edge.</summary>
     protected static int DrawAge(Graphics g, Control c, TimeSpan age, int right, int midY)
@@ -156,7 +163,8 @@ sealed class CopiesQuadrant : Quadrant
     public readonly StatusLight State;
     public readonly Button Pause = Buttons.Make("Pause capture", primary: true), Export = Buttons.Make("Export CSV…"), Clear = Buttons.Make("Clear this war…");
     public readonly CheckBox Sound = new() { Text = "Sound on capture", AutoSize = true, ForeColor = Theme.Ink, Font = Theme.Small, Margin = new Padding(0, 2, 16, 0) };
-    public readonly LinkLabel Folder = new() { Text = "Open data folder", AutoSize = true, Font = Theme.Small, LinkColor = Theme.Muted, ActiveLinkColor = Theme.Ink, Margin = new Padding(0, 3, 0, 0) };
+    public readonly LinkLabel Folder = new() { Text = "Open data folder", AutoSize = true, Font = Theme.Small, LinkColor = Theme.Muted, ActiveLinkColor = Theme.Ink, Margin = new Padding(0, 3, 16, 0) };
+    public readonly LinkLabel Phone = new() { Text = "FieldKit Mobile…", AutoSize = true, Font = Theme.Small, LinkColor = Theme.Muted, ActiveLinkColor = Theme.Ink, Margin = new Padding(0, 3, 0, 0) };
     public readonly ListBox Piles = List(DrawMode.OwnerDrawVariable);
     private readonly Stat stockpiles = new("Stockpiles"), copies = new("Copies this war"), last = new("Last capture", 22);
     private readonly Label empty = new() { AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Body, Margin = new Padding(0, 4, 0, 8), Text = "Open a stockpile on the map in Foxhole and click Copy." };
@@ -169,7 +177,7 @@ sealed class CopiesQuadrant : Quadrant
         State = (StatusLight)Tools!;
         AddRow(Flow(stockpiles, copies, last));
         AddRow(Flow(Pause, Export, Clear));
-        var options = Flow(Sound, Folder); options.Margin = new Padding(0, 0, 0, 8);
+        var options = Flow(Sound, Folder, Phone); options.Margin = new Padding(0, 0, 0, 8);
         AddRow(options);
         AddRow(empty);
         AddRow(Piles, SizeType.Percent, 100);
@@ -282,6 +290,7 @@ sealed class LocatorQuadrant : Quadrant
         AddRow(new Label { Text = "FIND AN ITEM", AutoSize = true, Font = Theme.Label, ForeColor = Theme.Muted, Margin = new Padding(0, 0, 0, 4) });
         var box = new Panel { Height = this.S(34), Dock = DockStyle.Top, BackColor = Theme.Row, Padding = new Padding(this.S(10), this.S(8), this.S(10), this.S(6)), Margin = new Padding(0, 0, 0, 10) };
         box.Paint += (_, e) => { using var pen = new Pen(Theme.LineStrong); e.Graphics.DrawRectangle(pen, 0, 0, box.Width - 1, box.Height - 1); };
+        box.Resize += (_, _) => box.Invalidate();
         box.Controls.Add(Search);
         AddRow(box);
         scopeRow = Flow(scope, showAll); scopeRow.Margin = new Padding(0, 0, 0, 6);

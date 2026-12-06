@@ -7,6 +7,10 @@ sealed class Settings
 {
     public bool Sound { get; set; } = true;
     public bool Paused { get; set; }
+    /// <summary>FieldKit Mobile may read stockpiles over this PC's home network. Off until the player turns it on.</summary>
+    public bool Mobile { get; set; }
+    /// <summary>The pairing key shared with FieldKit Mobile through the QR code (base64url). A new one unpairs every phone.</summary>
+    public string? MobileKey { get; set; }
 
     public static Settings Load(string path)
     {

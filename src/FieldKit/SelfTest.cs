@@ -69,6 +69,30 @@ static class SelfTest
         window.LocatorFinds("");
         Check(Theme.Dot.Name == "Doto FieldKit" && Theme.Block.Name == "Anton", $"bundled fonts load ({Theme.Dot.Name}, {Theme.Block.Name})");
         Check(ConstructionRow.TeasersLoaded, "the blurred teasers load");
+        // FieldKit Mobile: off by default; once on, a signed request gets the stockpiles, encrypted.
+        Check(app.Mobile is null, "FieldKit Mobile is off until turned on");
+        app.SetMobile(true);
+        Check(app.Mobile is not null, "FieldKit Mobile starts" + (app.MobileError is null ? "" : ": " + app.MobileError));
+        if (app.Mobile is { } mobile)
+        {
+            var (mac, enc) = MobileCrypto.Derive(app.MobileKey());
+            var t = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            using var phone = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+            var ask = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{mobile.Port}/fkm/v1/stockpiles");
+            ask.Headers.Add("X-FK-Time", t.ToString());
+            ask.Headers.Add("X-FK-Sig", MobileCrypto.Sign(mac, "GET", "/fkm/v1/stockpiles", t));
+            var answer = await phone.SendAsync(ask);
+            var body = await answer.Content.ReadAsByteArrayAsync();
+            var text = answer.IsSuccessStatusCode ? System.Text.Encoding.UTF8.GetString(MobileCrypto.Open(enc, body, $"/fkm/v1/stockpiles\n{t}")) : "";
+            Check(text.Contains("Storage Depot") && !System.Text.Encoding.UTF8.GetString(body).Contains("Storage Depot"), "a paired phone gets the stockpiles, encrypted");
+            var stranger = await phone.GetAsync($"http://127.0.0.1:{mobile.Port}/fkm/v1/stockpiles");
+            Check(stranger.StatusCode == System.Net.HttpStatusCode.Unauthorized, "an unpaired device is refused");
+            using var qr = PhoneWindow.Qr(MobilePairing.Uri(app.MobileKey(), ["192.168.1.20"], mobile.Port, "PC"));
+            Check(qr.Width > 100, "the pairing QR code draws");
+            lines.Add("INFO this PC's home-network addresses: " + string.Join(", ", MobilePairing.LocalAddresses()));
+        }
+        app.SetMobile(false);
+
         try
         {
             await Task.Delay(300);

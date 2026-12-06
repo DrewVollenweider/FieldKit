@@ -206,3 +206,96 @@ public class LocatorTests
         Assert.Equal(800, Assert.Single(hits).Item.Quantity);
     }
 }
+
+public class MobileLinkTests
+{
+    static readonly byte[] Key = Enumerable.Range(1, 32).Select(i => (byte)i).ToArray();
+
+    [Fact]
+    public void Seal_and_open_round_trip_and_detect_tampering()
+    {
+        var (_, enc) = MobileCrypto.Derive(Key);
+        var box = MobileCrypto.Seal(enc, "hello"u8.ToArray(), "/fkm/v1/hello\n1");
+        Assert.Equal("hello", System.Text.Encoding.UTF8.GetString(MobileCrypto.Open(enc, box, "/fkm/v1/hello\n1")));
+        Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() => MobileCrypto.Open(enc, box, "/fkm/v1/hello\n2"));
+        box[20] ^= 1;
+        Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() => MobileCrypto.Open(enc, box, "/fkm/v1/hello\n1"));
+    }
+
+    [Fact]
+    public void Signatures_check_key_path_and_time()
+    {
+        var (mac, _) = MobileCrypto.Derive(Key);
+        var now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+        var sig = MobileCrypto.Sign(mac, "GET", "/fkm/v1/stockpiles", 1_800_000_000);
+        Assert.True(MobileCrypto.Verify(mac, "GET", "/fkm/v1/stockpiles", "1800000000", sig, now));
+        Assert.False(MobileCrypto.Verify(mac, "GET", "/fkm/v1/hello", "1800000000", sig, now));
+        Assert.False(MobileCrypto.Verify(mac, "GET", "/fkm/v1/stockpiles", "1800000000", sig, now.AddMinutes(6)));
+        Assert.False(MobileCrypto.Verify(MobileCrypto.Derive(new byte[32]).Mac, "GET", "/fkm/v1/stockpiles", "1800000000", sig, now));
+        Assert.False(MobileCrypto.Verify(mac, "GET", "/fkm/v1/stockpiles", "1800000000", "not base64!", now));
+    }
+
+    [Fact]
+    public void Pairing_link_holds_key_port_hosts_and_name()
+    {
+        var uri = MobilePairing.Uri(Key, ["192.168.1.20", "10.0.0.5"], 47811, "Drew's PC");
+        Assert.StartsWith("fieldkit://pair?v=1&k=", uri);
+        Assert.Contains("&p=47811&h=192.168.1.20,10.0.0.5&n=Drew%27s%20PC", uri);
+        Assert.Equal(Key, MobileCrypto.FromB64Url(uri.Split("k=")[1].Split('&')[0]));
+        Assert.True(MobilePairing.IsPrivate(System.Net.IPAddress.Parse("192.168.0.4")));
+        Assert.False(MobilePairing.IsPrivate(System.Net.IPAddress.Parse("8.8.8.8")));
+    }
+
+    static async Task<(int Code, byte[] Body)> Get(int port, string request)
+    {
+        using var client = new TcpClient();
+        await client.ConnectAsync(System.Net.IPAddress.Loopback, port);
+        var s = client.GetStream();
+        await s.WriteAsync(System.Text.Encoding.ASCII.GetBytes(request));
+        using var ms = new MemoryStream();
+        await s.CopyToAsync(ms);
+        var all = ms.ToArray();
+        var split = all.AsSpan().IndexOf("\r\n\r\n"u8);
+        var head = System.Text.Encoding.ASCII.GetString(all, 0, split);
+        return (int.Parse(head.Split(' ')[1]), all[(split + 4)..]);
+    }
+
+    [Fact]
+    public async Task Server_answers_signed_requests_encrypted_and_refuses_others()
+    {
+        using var server = new MobileServer(Key, () => new { stockpiles = new[] { "Seaport" } }, "Test PC", 0, System.Net.IPAddress.Loopback);
+        server.Start();
+        var (mac, enc) = MobileCrypto.Derive(Key);
+        var t = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var path = "/fkm/v1/stockpiles";
+        var ok = await Get(server.Port, $"GET {path} HTTP/1.1\r\nHost: x\r\nX-FK-Time: {t}\r\nX-FK-Sig: {MobileCrypto.Sign(mac, "GET", path, t)}\r\n\r\n");
+        Assert.Equal(200, ok.Code);
+        Assert.DoesNotContain("Seaport", System.Text.Encoding.UTF8.GetString(ok.Body)); // encrypted on the wire
+        Assert.Contains("Seaport", System.Text.Encoding.UTF8.GetString(MobileCrypto.Open(enc, ok.Body, $"{path}\n{t}")));
+        Assert.NotNull(server.LastSync);
+
+        var hello = await Get(server.Port, $"GET /fkm/v1/hello HTTP/1.1\r\nX-FK-Time: {t}\r\nX-FK-Sig: {MobileCrypto.Sign(mac, "GET", "/fkm/v1/hello", t)}\r\n\r\n");
+        Assert.Contains("Test PC", System.Text.Encoding.UTF8.GetString(MobileCrypto.Open(enc, hello.Body, $"/fkm/v1/hello\n{t}")));
+
+        Assert.Equal(401, (await Get(server.Port, $"GET {path} HTTP/1.1\r\nX-FK-Time: {t}\r\nX-FK-Sig: AAAA\r\n\r\n")).Code);
+        Assert.Equal(401, (await Get(server.Port, $"GET {path} HTTP/1.1\r\n\r\n")).Code);
+        Assert.Equal(405, (await Get(server.Port, $"POST {path} HTTP/1.1\r\nContent-Length: 0\r\n\r\n")).Code);
+        Assert.Equal(404, (await Get(server.Port, "GET /stockpiles HTTP/1.1\r\n\r\n")).Code);
+    }
+}
+
+public class MobileLinkVectorTests
+{
+    // Made independently (Python "cryptography"); FieldKit Mobile's LinkTest checks the same values.
+    const string Key = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA";
+    const string Sig = "G7bFxGCGZ_rIRquvXlAl_tIDhnl3ZM1B7b3_lAOITPk";
+    const string Box = "ZGVmZ2hpamtsbW5vWD2K9leW88nAc57Tzt2S3tAqSXka5uEx36aZe9pl9K57VDAPiEo";
+
+    [Fact]
+    public void Matches_the_shared_test_vector()
+    {
+        var (mac, enc) = MobileCrypto.Derive(MobileCrypto.FromB64Url(Key));
+        Assert.Equal(Sig, MobileCrypto.Sign(mac, "GET", "/fkm/v1/stockpiles", 1_800_000_000));
+        Assert.Equal("{\"v\":1,\"pc\":\"Test PC\"}", System.Text.Encoding.UTF8.GetString(MobileCrypto.Open(enc, MobileCrypto.FromB64Url(Box), "/fkm/v1/hello\n1800000000")));
+    }
+}
