@@ -7,7 +7,7 @@ items across your stockpiles, see them on the
 
 Not affiliated with or endorsed by Siege Camp.
 
-**Download:** [FieldKit-win-Setup.exe from the latest release](https://github.com/DrewVollenweider/FieldKit_Public/releases/latest).
+**Download:** [FieldKit-win-Setup.exe from the latest release](https://github.com/DrewVollenweider/FieldKit/releases/latest).
 Windows may warn about an unknown publisher until FieldKit is code-signed: choose More info,
 then Run anyway. It installs for your Windows account only (no administrator rights) and
 updates itself from this repository's releases.
